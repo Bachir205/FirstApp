@@ -1,49 +1,95 @@
-// components/Bubble.tsx
-import { View, Text, StyleSheet } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image } from "expo-image";
+import type { Message } from "@/types/message";
+import { useTheme } from "@/context/ThemeContext";
 
+async function openInMaps(latitude: number, longitude: number) {
+  const fallbackUrl = `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
+  const url = Platform.select({
+    ios: `maps:0,0?q=${latitude},${longitude}`,
+    android: `geo:${latitude},${longitude}?q=${latitude},${longitude}`,
+    default: fallbackUrl,
+  });
 
-export function Bubble({ text, mine }: { text: string; mine?: boolean }) {
+  try {
+    await Linking.openURL(url);
+  } catch {
+    await Linking.openURL(fallbackUrl);
+  }
+}
+
+export function Bubble({
+  message,
+  mine,
+}: {
+  message: Message;
+  mine?: boolean;
+}) {
+  const { colors } = useTheme();
+  const bubbleColor = mine ? colors.primary : colors.bubbleOther;
+  const textColor = mine ? colors.primaryText : colors.bubbleOtherText;
+
+  let content;
+  switch (message.kind) {
+    case "text":
+      content = <Text style={{ color: textColor }}>{message.text}</Text>;
+      break;
+    case "photo":
+      content = (
+        <Image
+          source={{ uri: message.uri }}
+          style={styles.photo}
+          contentFit="cover"
+        />
+      );
+      break;
+    case "location":
+      content = (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Open shared location in Maps"
+          onPress={() => void openInMaps(message.latitude, message.longitude)}
+        >
+          <Text style={[styles.locationTitle, { color: textColor }]}>
+            📍 Location{message.approximate ? " (approximate)" : ""}
+          </Text>
+          <Text style={[styles.locationCoords, { color: textColor }]}>
+            {message.latitude.toFixed(4)}, {message.longitude.toFixed(4)}
+          </Text>
+          <Text style={[styles.locationHint, { color: textColor }]}>
+            Tap to open in Maps
+          </Text>
+        </Pressable>
+      );
+      break;
+  }
+
   return (
-    <View style={[styles.bubble, mine && styles.bubbleMine]}>
-      <Text style={mine && styles.textMine}>{text}</Text>
+    <View
+      style={[
+        styles.bubble,
+        { backgroundColor: bubbleColor },
+        mine && styles.bubbleMine,
+      ]}
+    >
+      {content}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ 
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
-  avatar: { width: 44, height: 44, borderRadius: 22 },
-  rowText: { flex: 1 },
-  name: { fontSize: 16, fontWeight: "600" },
-  program: { fontSize: 13, color: "#666" },
-
-  headerRow: {
-    flexDirection: "row", justifyContent: "space-between",
-    alignItems: "center", paddingBottom: 8
-  },
-  h1: { fontSize: 22, fontWeight: "bold", color: "#1a5276" },
-  count: { color: "#888" },
-  separator: { height: 1, backgroundColor: "#e5e5e5" },
-  empty: { textAlign: "center", color: "#888", paddingVertical: 32 },
-
-  search: {
-    height: 40, borderWidth: 1, borderColor: "#ccc", borderRadius: 20,
-    paddingHorizontal: 14, marginBottom: 12
-  },
-  rowSelected: { backgroundColor: "#dbeafe", borderRadius: 8, paddingHorizontal: 8 },
-
+const styles = StyleSheet.create({
   bubble: {
-    backgroundColor: "#fff",
+    alignSelf: "flex-start",
     padding: 10,
     borderRadius: 14,
-    maxWidth: "75%",            // bubbles never span the full width
+    maxWidth: "75%",
     margin: 8,
   },
-
   bubbleMine: {
-    backgroundColor: "#1a5276",
-    alignSelf: "flex-end",      // this bubble moves to the right
+    alignSelf: "flex-end",
   },
-  textMine: { color: "#fff" },
-
- });
+  photo: { width: 200, height: 200, borderRadius: 8 },
+  locationTitle: { fontWeight: "600", fontSize: 15 },
+  locationCoords: { fontSize: 12, opacity: 0.85, marginTop: 2 },
+  locationHint: { fontSize: 12, textDecorationLine: "underline", marginTop: 4 },
+});
